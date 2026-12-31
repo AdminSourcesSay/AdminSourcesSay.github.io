@@ -194,7 +194,7 @@ footer{border-top:1px solid var(--edge)}
     <h2 class="sechead" id="gateTitle">Subscribe to play</h2>
     <p><b>Sources Say: Know Your Congress</b> is free for Sources Say subscribers. Learn the faces, names and districts of one of the biggest freshman classes in decades.</p>
     <ul>
-      <li>Photo flashcards for every new House member</li>
+      <li>Flashcards for every new member of Congress</li>
       <li>Easy, medium and hard quizzes on name, state, district and party</li>
       <li>A running list of the people you keep missing</li>
     </ul>
@@ -431,7 +431,7 @@ function updateHint(){const p=pool(),nph=p.filter(m=>ph(m.id)).length;$("poolHin
 let Q={items:[],i:0,right:0,wrong:0,missedThisRound:[],answered:false};
 const LEVEL=()=>$("levelSel").value;
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-function pickType(m,want){if(LEVEL()==="hard")return "full";if(want!=="mixed")return want;const o=["seat","who","party"];if(ph(m.id))o.push("face","face");if(BIO[m.id])o.push("bio","bio");return pick(o)}
+function pickType(m,want){if(LEVEL()==="hard")return "full";if(want==="face"&&!ph(m.id))return "who";if(want!=="mixed")return want;const o=["seat","who","party"];if(ph(m.id))o.push("face","face");if(BIO[m.id])o.push("bio","bio");return pick(o)}
 function distractors(m,field,n=3){
   const sameCh=Object.values(ALL).filter(x=>x.id!==m.id&&x.c===m.c&&x.set===m.set);
   const pref=LEVEL()==="easy"?shuffle(sameCh.filter(x=>x.s!==m.s&&x.p!==m.p)):shuffle(sameCh.filter(x=>x.s===m.s||x.p===m.p));
@@ -447,7 +447,6 @@ function distractors(m,field,n=3){
 }
 function startRound(){
   let p=shuffle(pool());const want=$("typeSel").value;
-  if(want==="face"&&LEVEL()!=="hard")p=p.filter(m=>ph(m.id));
   if(want==="bio"&&LEVEL()!=="hard")p=p.filter(m=>BIO[m.id]);
   const len=$("lenSel").value==="all"?p.length:Math.min(p.length,+$("lenSel").value);
   Q={items:p.slice(0,len).map(m=>({m,type:pickType(m,want)})),i:0,right:0,wrong:0,missedThisRound:[],answered:false};
@@ -466,17 +465,17 @@ function renderQ(){
   if(type==="face"){label="Who is this?";promptH=photoHTML(m,"lg")+`<h3>Name this ${m.c==="S"?"senator":"member"}.</h3>`;field=x=>x.n}
   else if(type==="seat"){label="Where are they from?";promptH=(ph(m.id)?photoHTML(m):"")+`<h3>What does <em>${esc(m.n)}</em> represent?</h3>`;field=x=>seatShort(x);show=o=>seatLong(o)}
   else if(type==="bio"){label="Who's who?";const cl=pick(BIO[m.id]);field=x=>x.n;
-    promptH=hiddenPhoto()+`<h3 style="font-family:var(--display);font-weight:700;font-style:italic">“${esc(cl.t)}”</h3>`+(LEVEL()==="easy"?`<p class="hint" style="width:100%">Hint: represents ${esc(seatLong(m))}.</p>`:"");
+    promptH=(ph(m.id)?hiddenPhoto():"")+`<h3 style="font-family:var(--display);font-weight:700;font-style:italic">“${esc(cl.t)}”</h3>`+(LEVEL()==="easy"?`<p class="hint" style="width:100%">Hint: represents ${esc(seatLong(m))}.</p>`:"");
     opts=shuffle([m,...distractors(m,field).filter(x=>BIO[x.id]||true)]);}
   else if(type==="party"){label="Which party?";promptH=(ph(m.id)?photoHTML(m):"")+`<h3>What party is <em>${esc(m.n)}</em>${LEVEL()==="easy"?` (${esc(seatLong(m))})`:""}?</h3>`;
     const ps=["D","R"];if(Object.values(ALL).some(x=>x.set===m.set&&x.p==="I"))ps.push("I");
     opts=ps.map(p=>({id:"party-"+p,p}));isRight=o=>o.p===m.p;show=o=>PARTY[o.p]}
   else {label="Who holds this seat?";field=x=>x.n;
-    promptH=hiddenPhoto()+(m.c==="S"?`<h3>Name the ${m.set==="incoming"?"newly elected ":""}senator from ${esc(STATES[m.s])}.</h3>`
+    promptH=(ph(m.id)?hiddenPhoto():"")+(m.c==="S"?`<h3>Name the ${m.set==="incoming"?"newly elected ":""}senator from ${esc(STATES[m.s])}.</h3>`
       :`<h3>Who ${m.set==="incoming"?"was just elected to represent":"represents"} ${esc(seatLong(m).replace(/^(Delegate|Resident commissioner) for /,""))}?</h3>`)}
   if(!opts){let d=distractors(m,field,LEVEL()==="easy"?2:3);opts=shuffle([m,...d])}show=show||field;
   const nameQ=!["seat","party"].includes(type);
-  const tagFor=o=>LEVEL()==="easy"&&nameQ&&o.p?`<small class="ctag">${PARTY[o.p]} · ${esc(o.c==="S"?"Senate, "+(STATES[o.s]||o.s):(STATES[o.s]||o.s))}</small>`:"";
+  const tagFor=o=>LEVEL()==="easy"&&nameQ&&o.p?`<small class="ctag">${PARTY[o.p]}${type==="who"?"":" · "+esc(o.c==="S"?"Senate, "+(STATES[o.s]||o.s):(STATES[o.s]||o.s))}</small>`:"";
   Q.cur={m,type,opts,isRight};Q.answered=false;
   card.innerHTML=`${head(label)}
     <div class="prompt">${promptH}</div>
@@ -663,7 +662,7 @@ function buildDeck(){const ch=$("studyCh").value;deck=INCOMING.filter(m=>(ch==="
   di=0;flipped=false;renderCard()}
 function renderCard(){if(!deck.length){$("flash").innerHTML="<p class='hint'>No one here.</p>";return}const m=deck[di];
   $("flash").innerHTML=ph(m.id)?(photoHTML(m)+(flipped?`<h3>${esc(m.n)}</h3><div class="meta" style="justify-content:center">${metaHTML(m)}</div>${bioHTML(m)}`:`<span class="q">Who is this? Click to flip.</span>`))
-    :`<div class="photo">No photo</div><h3>${esc(m.n)}</h3><div class="meta" style="justify-content:center">${metaHTML(m)}</div>`;
+    :(`<div class="photo">Photo coming soon</div>`+(flipped?`<h3>${esc(m.n)}</h3><div class="meta" style="justify-content:center">${metaHTML(m)}</div>${bioHTML(m)}`:`<h3>Who was just elected in ${esc(seatLong(m))}?</h3><span class="q">Click to flip.</span>`));
   $("studyPos").textContent=`${di+1} of ${deck.length}`}
 $("flash").onclick=()=>{flipped=!flipped;renderCard()};
 $("nextCard").onclick=()=>{di=(di+1)%deck.length;flipped=false;renderCard()};
